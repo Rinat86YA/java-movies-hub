@@ -8,13 +8,10 @@ public class Movie {
     private int id;
     private String title;
     private int year;
-    private static int currentId = 1;
 
     public Movie(String title, int year) {
         this.title = title;
         this.year = year;
-        this.id = currentId;
-        currentId = currentId + 1;
     }
 
     public String getTitle() {
@@ -37,15 +34,14 @@ public class Movie {
         this.year = year;
     }
 
-    public static void setId(Movie movie) {
-        movie.id = currentId;
-        currentId = currentId + 1;
+    public void setId(int id) {
+        this.id = id;
     }
 
     public static List<String> checkMovie(Movie movie) {
         List<String> details = new ArrayList<>();
         String title = movie.getTitle();
-        if (title == null) {
+        if (title == null || title.isBlank()) {
             details.add("Название фильма не может быть пустым");
         } else if (title.length() > 100) {
             details.add("Название фильма не может быть длиннее 100 символов");

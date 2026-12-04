@@ -9,14 +9,19 @@ import java.util.Optional;
 
 public class MoviesStore {
     private final HashMap<Integer, Movie> movies;
+    private int currentId;
 
     public MoviesStore() {
         movies = new HashMap<Integer, Movie>();
+        currentId = 1;
     }
 
     public int addMovie(Movie newMovie) {
-        movies.put(newMovie.getId(), newMovie);
-        return newMovie.getId();
+        int id = currentId;
+        currentId = currentId + 1;
+        newMovie.setId(id);
+        movies.put(id, newMovie);
+        return id;
     }
 
     public Optional<Movie> getMovie(int id) {

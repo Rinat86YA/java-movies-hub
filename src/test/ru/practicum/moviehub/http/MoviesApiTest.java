@@ -206,7 +206,7 @@ public class MoviesApiTest {
         HttpResponse<String> resp =
                 client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
-        assertEquals(200, resp.statusCode(), "POST /movies должен вернуть 200");
+        assertEquals(201, resp.statusCode(), "POST /movies должен вернуть 201");
 
         String contentTypeHeaderValue =
                 resp.headers().firstValue("Content-Type").orElse("");
@@ -214,8 +214,12 @@ public class MoviesApiTest {
                 "Content-Type должен содержать формат данных и кодировку");
 
         String body = resp.body().trim();
-        assertTrue(body.startsWith("{\"id\":") && body.endsWith("}"),
-                "Ответ должен содержать id созданной записи");
+        assertEquals("{\n" +
+                        "  \"id\": 1,\n" +
+                        "  \"title\": \"Гарри Поттер и философский камень\",\n" +
+                        "  \"year\": 2001\n" +
+                        "}", body,
+                "Ответ должен содержать созданный фильм");
     }
 
     @Test
@@ -272,7 +276,7 @@ public class MoviesApiTest {
                 client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
         req = HttpRequest.newBuilder()
-                .uri(URI.create(BASE + "/movies/5"))
+                .uri(URI.create(BASE + "/movies/2"))
                 .GET()
                 .build();
 
@@ -288,7 +292,7 @@ public class MoviesApiTest {
 
         String body = resp.body().trim();
         assertEquals("{\n" +
-                        "  \"id\": 5,\n" +
+                        "  \"id\": 2,\n" +
                         "  \"title\": \"Гарри Поттер и Тайная комната\",\n" +
                         "  \"year\": 2002\n" +
                         "}", body,
@@ -339,9 +343,9 @@ public class MoviesApiTest {
 
     @Test
     @Order(13)
-    void deleteMovies_when_ID_6() throws Exception {
+    void deleteMovies_when_ID_3() throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(BASE + "/movies/6"))
+                .uri(URI.create(BASE + "/movies/3"))
                 .DELETE()
                 .build();
 
@@ -409,7 +413,7 @@ public class MoviesApiTest {
         String body = resp.body().trim();
         assertEquals("[\n" +
                         "  {\n" +
-                        "    \"id\": 5,\n" +
+                        "    \"id\": 2,\n" +
                         "    \"title\": \"Гарри Поттер и Тайная комната\",\n" +
                         "    \"year\": 2002\n" +
                         "  }\n" +
@@ -455,5 +459,87 @@ public class MoviesApiTest {
                         "     \"error\": \"Некорректный параметр запроса — year\",\n" +
                         "   }", body,
                 "Должна выводиться ошибка о некорректном параметре запроса");
+    }
+
+    @Test
+    @Order(19)
+    void getMovies_withParam_year_withoutValue_returns400() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies?year"))
+                .GET()
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(400, resp.statusCode(),
+                "Параметр year без значения должен считаться некорректным");
+    }
+
+    @Test
+    @Order(20)
+    void unsupportedMethod_returns405() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .PUT(HttpRequest.BodyPublishers.noBody())
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(405, resp.statusCode(), "Неподдерживаемый метод должен вернуть 405");
+        assertEquals("GET, POST, DELETE", resp.headers().firstValue("Allow").orElse(""),
+                "В заголовке Allow должны быть перечислены поддерживаемые методы");
+    }
+
+    @Test
+    @Order(21)
+    void addMovie_withWrongTitleType_returns422() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"title\": 123, \"year\": 2001}"))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "Числовой title должен вернуть 422");
+        assertTrue(resp.body().contains("Поле title должно быть строкой"),
+                "Ответ должен содержать ошибку о типе поля title");
+    }
+
+    @Test
+    @Order(22)
+    void addMovie_withWrongYearType_returns422() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"title\": \"Фильм\", \"year\": \"2001\"}"))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "Строковый year должен вернуть 422");
+        assertTrue(resp.body().contains("Поле year должно быть целым числом"),
+                "Ответ должен содержать ошибку о типе поля year");
+    }
+
+    @Test
+    @Order(23)
+    void addMovie_withBlankTitle_returns422() throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(BASE + "/movies"))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"title\": \"   \", \"year\": 2001}"))
+                .build();
+
+        HttpResponse<String> resp =
+                client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+        assertEquals(422, resp.statusCode(), "Название из пробелов должно вернуть 422");
+        assertTrue(resp.body().contains("Название фильма не может быть пустым"),
+                "Ответ должен содержать ошибку о пустом названии");
     }
 }
